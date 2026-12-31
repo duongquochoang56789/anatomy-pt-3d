@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="214" viewBox="0 0 900 214">
+  <g fill="none" stroke="#ffffff" stroke-linejoin="round" stroke-linecap="round">
+    <rect x="14" y="26" width="126" height="162" rx="34" stroke-width="16"/>
+    <path d="M48 107H106" stroke-width="20"/>
+    <path d="M48 58h34a25 25 0 0 1 0 50H48" stroke-width="16"/>
+    <path d="M48 108h38a26 26 0 0 1 0 52H48" stroke-width="16"/>
+  </g>
+  <g fill="#ffffff" font-family="'Be Vietnam Pro', Arial, sans-serif">
+    <text x="176" y="112" font-size="76" font-weight="700" letter-spacing="-2">HOÀNG</text>
+    <text x="176" y="188" font-size="76" font-weight="700" letter-spacing="-2">DƯƠNG</text>
+    <rect x="556" y="78" width="3" height="86" fill="#f4c76b"/>
+    <text x="580" y="108" font-size="26" font-weight="700" fill="#f4c76b" letter-spacing="2.5">ANATOMY PT</text>
+    <text x="580" y="142" font-size="20" font-weight="500" fill="#ffffff" fill-opacity="0.9">Giải phẫu 3D &amp; cơ sinh học</text>
+    <text x="580" y="170" font-size="18" font-weight="400" fill="#ffffff" fill-opacity="0.72">3D Anatomy &amp; Biomechanics</text>
+  </g>
+</svg>

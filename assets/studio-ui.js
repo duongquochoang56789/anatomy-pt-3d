@@ -256,6 +256,14 @@ function getGuideHref(sel) {
   return null;
 }
 
+function refreshSidePlanCount() {
+  const el = $("#sidePlanCount");
+  if (!el) return;
+  const plan = window.AnatomyPlan ? window.AnatomyPlan.load() : null;
+  const cnt = plan ? window.AnatomyPlan.totalCount(plan) : 0;
+  el.textContent = `${cnt} bài`;
+}
+
 function syncPhaiActions() {
   const phai = $("#phai");
   if (!phai || phai.hidden) return;
@@ -264,6 +272,7 @@ function syncPhaiActions() {
 
   if (!sel) {
     if (existing) existing.remove();
+    phai.querySelector(".dayPickRow")?.remove();
     return;
   }
 
@@ -292,6 +301,20 @@ function syncPhaiActions() {
       }
     } else if (guideLink) {
       guideLink.remove();
+    }
+    const planBtn = existing.querySelector('[data-act="plan"]');
+    if (sel.type === "bai") {
+      if (!planBtn) {
+        const pb = document.createElement("button");
+        pb.type = "button";
+        pb.dataset.act = "plan";
+        pb.textContent = "+ Thêm vào lịch 7 ngày";
+        pb.addEventListener("click", () => toggleDayPicker(phai, sel));
+        existing.append(pb);
+      }
+    } else if (planBtn) {
+      planBtn.remove();
+      phai.querySelector(".dayPickRow")?.remove();
     }
     return;
   }
@@ -353,12 +376,49 @@ function syncPhaiActions() {
     bar.append(a);
   }
 
+  if (sel.type === "bai") {
+    const pb = document.createElement("button");
+    pb.type = "button";
+    pb.dataset.act = "plan";
+    pb.textContent = "+ Thêm vào lịch 7 ngày";
+    pb.addEventListener("click", () => toggleDayPicker(phai, sel));
+    bar.append(pb);
+  }
+
   const header = phai.querySelector(".dauBang");
   if (header && header.nextSibling) {
     phai.insertBefore(bar, header.nextSibling);
   } else {
     phai.prepend(bar);
   }
+}
+
+function toggleDayPicker(phai, sel) {
+  const existing = phai.querySelector(".dayPickRow");
+  if (existing) {
+    existing.remove();
+    return;
+  }
+  const AP = window.AnatomyPlan;
+  if (!AP) return;
+  const row = document.createElement("div");
+  row.className = "dayPickRow";
+  AP.DAY_SHORT.forEach((label, idx) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.textContent = label;
+    btn.title = AP.DAY_LABELS[idx];
+    btn.addEventListener("click", () => {
+      const res = AP.addExercise(idx, sel.id, { name: sel.label });
+      refreshSidePlanCount();
+      row.remove();
+      showToast(`Đã thêm vào ${AP.DAY_LABELS[idx]} (${AP.totalCount(res.plan)} bài/tuần)`);
+    });
+    row.append(btn);
+  });
+  const bar = phai.querySelector(".phaiActs");
+  if (bar && bar.nextSibling) phai.insertBefore(row, bar.nextSibling);
+  else if (bar) bar.after(row);
 }
 
 function setupPhaiObserver() {
@@ -586,8 +646,12 @@ function init() {
     applyTheme(themeIdx, false);
     applyDeepLinks();
     syncPhaiActions();
+    refreshSidePlanCount();
     syncUrlAndTitle({ bai: window.appGP?.T?.bai, chon: window.appGP?.T?.chon });
   });
+
+  window.addEventListener("anatomyplan:change", refreshSidePlanCount);
+  refreshSidePlanCount();
 
   if (window.appGP) {
     applyTheme(themeIdx, false);

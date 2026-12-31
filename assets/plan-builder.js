@@ -190,7 +190,75 @@
 
   function savePlan() {
     AP.save(state.plan);
+    AP.syncWeekSnapshot(state.plan);
     updatePrintSheet();
+  }
+
+  function renderProgress() {
+    if (!$("#progressPanel")) return;
+    const plan = state.plan;
+    const prog = AP.loadProgress();
+    const streaks = AP.computeStreaks(prog);
+    const cmp = AP.getWeekComparison(plan);
+    const todayId = AP.getTodayDayId();
+
+    $("#weekBadge").textContent = `Tuần ${cmp.currentKey}`;
+    $("#statStreak").textContent = `${streaks.current} ngày`;
+    $("#statBestStreak").textContent = `${streaks.best} ngày`;
+    $("#statWeekDone").textContent = `${cmp.curSum}/${cmp.curPlanned}`;
+
+    const todayBtn = $("#btnCheckinToday");
+    if (todayBtn) {
+      todayBtn.setAttribute("aria-pressed", streaks.checkedToday ? "true" : "false");
+      todayBtn.textContent = streaks.checkedToday ? "Đã check-in hôm nay ✓" : "Check-in buổi hôm nay";
+    }
+
+    const activeDay = plan.days[state.activeDayIdx];
+    const curSnap = (prog.weeks[cmp.currentKey] || {})[activeDay.id];
+    const dayChecked = Boolean(curSnap?.checkedIn);
+    const dayBtn = $("#btnDayCheckin");
+    const dayLbl = $("#dayCheckinLabel");
+    if (dayLbl) dayLbl.textContent = AP.DAY_LABELS[state.activeDayIdx];
+    if (dayBtn) {
+      dayBtn.setAttribute("aria-pressed", dayChecked ? "true" : "false");
+      dayBtn.title = dayChecked ? `Đã check-in ${AP.DAY_LABELS[state.activeDayIdx]}` : `Check-in ${AP.DAY_LABELS[state.activeDayIdx]}`;
+    }
+
+    const deltaEl = $("#weekDelta");
+    if (cmp.curSum === 0 && cmp.prevSum === 0) {
+      deltaEl.className = "week-delta";
+      deltaEl.textContent = "Hoàn thành bài tập hoặc nhấn Check-in hôm nay để bắt đầu chuỗi kiên trì.";
+    } else if (cmp.prevSum === 0) {
+      deltaEl.className = "week-delta up";
+      deltaEl.textContent = `Tuần này đã hoàn thành ${cmp.curSum} bài. Chưa có dữ liệu tuần trước để so sánh.`;
+    } else if (cmp.delta > 0) {
+      deltaEl.className = "week-delta up";
+      deltaEl.textContent = `Tăng +${cmp.delta} bài so với tuần trước (${cmp.curSum} so với ${cmp.prevSum}).`;
+    } else if (cmp.delta < 0) {
+      deltaEl.className = "week-delta down";
+      deltaEl.textContent = `Giảm ${Math.abs(cmp.delta)} bài so với tuần trước (${cmp.curSum} so với ${cmp.prevSum}). Cần duy trì nhịp đều hơn.`;
+    } else {
+      deltaEl.className = "week-delta";
+      deltaEl.textContent = `Ngang bằng tuần trước (${cmp.curSum} bài). Hoàn thành thêm 1 bài để bứt phá.`;
+    }
+
+    const chart = $("#weekChart");
+    const maxVal = Math.max(1, ...cmp.days.map((d) => Math.max(d.prevDone, d.curDone)));
+    chart.innerHTML = cmp.days
+      .map((d) => {
+        const prevH = d.prevDone ? Math.max(6, Math.round((d.prevDone / maxVal) * 82)) : 2;
+        const curH = d.curDone ? Math.max(6, Math.round((d.curDone / maxVal) * 82)) : 2;
+        const isToday = d.id === todayId;
+        return `<div class="wk-col${isToday ? " is-today" : ""}" title="${d.label}: tuần này ${d.curDone} bài, tuần trước ${d.prevDone} bài${d.curChecked ? " (đã check-in)" : ""}">
+          <div class="wk-bars">
+            <div class="wk-bar prev" style="height:${prevH}px"></div>
+            <div class="wk-bar cur${d.curDone ? " has-val" : ""}" style="height:${curH}px"></div>
+          </div>
+          <span class="wk-nums">${d.curDone}<small>/${d.prevDone}</small></span>
+          <span class="wk-label">${d.short}<i class="wk-dot${d.curChecked ? " on" : ""}"></i></span>
+        </div>`;
+      })
+      .join("");
   }
 
   function applyTemplate(key) {
@@ -590,6 +658,7 @@
     $("#planGoal").value = state.plan.goal || "hypertrophy";
     renderDayStrip();
     renderActiveDay();
+    renderProgress();
     renderVolumeAnalytics();
     renderPicker();
     updatePrintSheet();
@@ -669,6 +738,43 @@
       AP.showToast("Đã xóa sạch tuần");
     });
 
+    $("#btnCheckinToday")?.addEventListener("click", () => {
+      const todayId = AP.getTodayDayId();
+      const res = AP.toggleDayCheckin(todayId);
+      renderProgress();
+      renderDayStrip();
+      const st = AP.computeStreaks(res.progress);
+      if (res.checkedIn) {
+        AP.showToast(`Đã check-in hôm nay · Chuỗi ${st.current} ngày`);
+      } else {
+        AP.showToast(`Đã bỏ check-in hôm nay · Chuỗi ${st.current} ngày`);
+      }
+    });
+
+    $("#btnDayCheckin")?.addEventListener("click", () => {
+      const day = state.plan.days[state.activeDayIdx];
+      const res = AP.toggleDayCheckin(day.id);
+      renderProgress();
+      renderDayStrip();
+      const st = AP.computeStreaks(res.progress);
+      if (res.checkedIn) {
+        AP.showToast(`Đã check-in ${AP.DAY_LABELS[state.activeDayIdx]} · Chuỗi ${st.current} ngày`);
+      } else {
+        AP.showToast(`Đã bỏ check-in ${AP.DAY_LABELS[state.activeDayIdx]}`);
+      }
+    });
+
+    $("#btnNewWeek")?.addEventListener("click", () => {
+      if (!window.confirm("Bắt đầu tuần mới? Trạng thái hoàn thành bài tập sẽ đặt lại, còn lịch sử tuần trước được giữ nguyên.")) return;
+      AP.syncWeekSnapshot(state.plan);
+      for (const d of state.plan.days) {
+        for (const ex of d.exercises) ex.done = false;
+      }
+      savePlan();
+      renderAll();
+      AP.showToast("Đã bắt đầu tuần mới, lịch sử tuần trước được lưu lại");
+    });
+
     $("#pickerSearch").addEventListener("input", renderPicker);
     $("#pickerGroup").addEventListener("change", renderPicker);
   }
@@ -706,12 +812,14 @@
       const m = location.hash.match(/^#plan=(.+)$/);
       if (m) {
         try {
-          state.plan = AP.decodeShare(m[1]);
+          state.plan = AP.decodeShare(m[1], state.baiMap);
           savePlan();
           setTimeout(() => AP.showToast("Đã nhập lộ trình chia sẻ từ liên kết"), 250);
         } catch (_) {
           AP.showToast("Liên kết chia sẻ không hợp lệ, giữ lịch hiện tại");
         }
+      } else {
+        AP.syncWeekSnapshot(state.plan);
       }
 
       renderAll();

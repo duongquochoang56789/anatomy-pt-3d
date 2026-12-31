@@ -128,12 +128,37 @@
           <input type="checkbox" id="dayRestCheck">
           <span>Đánh dấu ngày nghỉ chủ động / hồi phục</span>
         </label>
-        <span class="count">Tự động lưu vào trình duyệt</span>
+        <div class="day-checkin-wrap">
+          <button type="button" class="btn btn-checkin" id="btnDayCheckin" aria-pressed="false">Check-in <span id="dayCheckinLabel">Thứ 2</span></button>
+        </div>
       </div>
       <div id="dayExerciseList" class="ex-list"></div>
     </section>
 
     <aside class="side-stack">
+      <section class="panel progress-panel" id="progressPanel" aria-label="Theo dõi tiến độ 7 ngày">
+        <div class="panel-head">
+          <h2>Tiến độ 7 ngày</h2>
+          <span class="count" id="weekBadge">Tuần này</span>
+        </div>
+        <div class="vol-summary">
+          <div class="vol-stat"><b id="statStreak">0 ngày</b><span>Chuỗi hiện tại</span></div>
+          <div class="vol-stat"><b id="statBestStreak">0 ngày</b><span>Kỷ lục chuỗi</span></div>
+          <div class="vol-stat"><b id="statWeekDone">0/0</b><span>Bài xong tuần</span></div>
+        </div>
+        <div class="checkin-row">
+          <button type="button" class="btn btn-primary btn-checkin" id="btnCheckinToday" aria-pressed="false">Check-in buổi hôm nay</button>
+          <button type="button" class="btn" id="btnNewWeek" title="Đặt lại trạng thái đã xong để bắt đầu tuần mới, giữ nguyên giáo án">Bắt đầu tuần mới</button>
+        </div>
+        <div class="week-delta" id="weekDelta">Hoàn thành bài tập hoặc check-in để bắt đầu chuỗi tuần này.</div>
+        <div class="week-legend" aria-hidden="true">
+          <span><i class="dot cur"></i>Tuần này</span>
+          <span><i class="dot prev"></i>Tuần trước</span>
+          <span class="legend-note">Số bài hoàn thành / ngày</span>
+        </div>
+        <div class="week-chart" id="weekChart" role="img" aria-label="Biểu đồ so sánh bài tập hoàn thành tuần này và tuần trước"></div>
+      </section>
+
       <section class="panel" aria-label="Phân tích khối lượng cơ tuần">
         <div class="panel-head">
           <h2>Khối lượng cơ tuần</h2>

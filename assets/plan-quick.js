@@ -3,6 +3,7 @@
 
 (function () {
   const STORAGE_KEY = "anatomypt_plan_v1";
+  const PROGRESS_KEY = "anatomypt_progress_v1";
   const DAY_IDS = ["t2", "t3", "t4", "t5", "t6", "t7", "cn"];
   const DAY_SHORT = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
   const DAY_LABELS = [
@@ -14,6 +15,241 @@
     "Thứ 7",
     "Chủ nhật",
   ];
+
+  // ===== Date & ISO week helpers (local timezone, UTC+7 safe) =====
+  function pad2(n) {
+    return String(n).padStart(2, "0");
+  }
+
+  function toDateIso(d = new Date()) {
+    return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+  }
+
+  function addDays(d, n) {
+    const copy = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12, 0, 0, 0);
+    copy.setDate(copy.getDate() + n);
+    return copy;
+  }
+
+  function getIsoWeekKey(d = new Date()) {
+    const tmp = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12, 0, 0, 0);
+    const dayNum = tmp.getDay() || 7;
+    tmp.setDate(tmp.getDate() + 4 - dayNum);
+    const yearStart = new Date(tmp.getFullYear(), 0, 1, 12, 0, 0, 0);
+    const weekNo = Math.ceil(((tmp - yearStart) / 86400000 + 1) / 7);
+    return `${tmp.getFullYear()}-W${pad2(weekNo)}`;
+  }
+
+  function getPrevIsoWeekKey(d = new Date()) {
+    return getIsoWeekKey(addDays(d, -7));
+  }
+
+  function getTodayDayId(d = new Date()) {
+    const jsDay = d.getDay();
+    return DAY_IDS[jsDay === 0 ? 6 : jsDay - 1];
+  }
+
+  function dateForWeekDay(weekRefDate, dayId) {
+    const isoDay = DAY_IDS.indexOf(dayId) + 1; // 1..7 (Mon..Sun)
+    if (isoDay <= 0) return toDateIso(weekRefDate);
+    const wkKey = getIsoWeekKey(weekRefDate); // e.g. YYYY-Www
+    const [isoYear, wStr] = wkKey.split("-W");
+    const year = Number(isoYear);
+    const weekNum = Number(wStr);
+    const jan4 = new Date(year, 0, 4, 12, 0, 0, 0);
+    const jan4IsoDay = jan4.getDay() || 7;
+    const week1Mon = addDays(jan4, 1 - jan4IsoDay);
+    const target = addDays(week1Mon, (weekNum - 1) * 7 + (isoDay - 1));
+    return toDateIso(target);
+  }
+
+  function emptyProgress() {
+    return { v: 1, weeks: {}, checkins: [] };
+  }
+
+  function normalizeProgress(raw) {
+    const base = emptyProgress();
+    if (!raw || typeof raw !== "object") return base;
+    if (raw.weeks && typeof raw.weeks === "object") {
+      for (const [wk, daysObj] of Object.entries(raw.weeks)) {
+        if (!daysObj || typeof daysObj !== "object") continue;
+        const outDays = {};
+        for (const id of DAY_IDS) {
+          const src = daysObj[id];
+          if (!src || typeof src !== "object") continue;
+          outDays[id] = {
+            done: Math.max(0, Number(src.done) || 0),
+            total: Math.max(0, Number(src.total) || 0),
+            checkedIn: Boolean(src.checkedIn),
+          };
+        }
+        if (Object.keys(outDays).length) base.weeks[wk] = outDays;
+      }
+    }
+    if (Array.isArray(raw.checkins)) {
+      const set = new Set(
+        raw.checkins.filter((s) => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s))
+      );
+      base.checkins = Array.from(set).sort();
+    }
+    return base;
+  }
+
+  function loadProgress() {
+    try {
+      const raw = localStorage.getItem(PROGRESS_KEY);
+      return raw ? normalizeProgress(JSON.parse(raw)) : emptyProgress();
+    } catch (_) {
+      return emptyProgress();
+    }
+  }
+
+  function saveProgress(prog) {
+    try {
+      localStorage.setItem(PROGRESS_KEY, JSON.stringify(prog));
+    } catch (_) {}
+    window.dispatchEvent(new CustomEvent("anatomyprogress:change", { detail: { progress: prog } }));
+  }
+
+  function syncWeekSnapshot(plan, date = new Date()) {
+    if (!plan || !Array.isArray(plan.days)) return loadProgress();
+    const prog = loadProgress();
+    const wk = getIsoWeekKey(date);
+    const prevWk = getPrevIsoWeekKey(date);
+    if (!prog.weeks[wk]) prog.weeks[wk] = {};
+    // Keep previous week snapshot intact if it exists; do not overwrite historical week
+    const curDay = prog.weeks[wk];
+    const todayId = getTodayDayId(date);
+    const todayIso = toDateIso(date);
+
+    for (const day of plan.days) {
+      const done = day.exercises.filter((e) => e.done).length;
+      const total = day.exercises.length;
+      const prevEntry = curDay[day.id] || { done: 0, total: 0, checkedIn: false };
+      let checkedIn = Boolean(prevEntry.checkedIn);
+      // Auto check-in today when all scheduled exercises on today are completed
+      if (day.id === todayId && total > 0 && done === total && !checkedIn) {
+        checkedIn = true;
+        if (!prog.checkins.includes(todayIso)) {
+          prog.checkins.push(todayIso);
+          prog.checkins.sort();
+        }
+      }
+      curDay[day.id] = { done, total, checkedIn };
+    }
+    // Preserve previous week data untouched (if any)
+    if (!prog.weeks[prevWk]) prog.weeks[prevWk] = {};
+    saveProgress(prog);
+    return prog;
+  }
+
+  function toggleDayCheckin(dayId, date = new Date()) {
+    const prog = loadProgress();
+    const wk = getIsoWeekKey(date);
+    if (!prog.weeks[wk]) prog.weeks[wk] = {};
+    const entry = prog.weeks[wk][dayId] || { done: 0, total: 0, checkedIn: false };
+    entry.checkedIn = !entry.checkedIn;
+    prog.weeks[wk][dayId] = entry;
+
+    const iso = dateForWeekDay(date, dayId);
+    const idx = prog.checkins.indexOf(iso);
+    if (entry.checkedIn && idx < 0) {
+      prog.checkins.push(iso);
+      prog.checkins.sort();
+    } else if (!entry.checkedIn && idx >= 0) {
+      prog.checkins.splice(idx, 1);
+    }
+    saveProgress(prog);
+    return { ok: true, checkedIn: entry.checkedIn, dayId, dateIso: iso, progress: prog };
+  }
+
+  function computeStreaks(prog, date = new Date()) {
+    const set = new Set((prog && prog.checkins) || []);
+    const todayIso = toDateIso(date);
+    const yestIso = toDateIso(addDays(date, -1));
+    const checkedToday = set.has(todayIso);
+
+    let current = 0;
+    let cursor = checkedToday ? date : addDays(date, -1);
+    if (set.has(toDateIso(cursor))) {
+      while (set.has(toDateIso(cursor))) {
+        current++;
+        cursor = addDays(cursor, -1);
+      }
+    } else if (!checkedToday && !set.has(yestIso)) {
+      // If only yesterday or earlier missing? If yesterday is present, checkedToday branch already handled above.
+      current = 0;
+    }
+
+    // Compute best consecutive streak across sorted checkins
+    const sorted = Array.from(set).sort();
+    let best = 0;
+    let run = 0;
+    let prevTime = null;
+    for (const s of sorted) {
+      const [y, m, d] = s.split("-").map(Number);
+      const dt = new Date(y, m - 1, d, 12, 0, 0, 0).getTime();
+      if (prevTime !== null && Math.round((dt - prevTime) / 86400000) === 1) {
+        run++;
+      } else {
+        run = 1;
+      }
+      if (run > best) best = run;
+      prevTime = dt;
+    }
+    return { current, best, checkedToday };
+  }
+
+  function getWeekComparison(plan, date = new Date()) {
+    const prog = loadProgress();
+    const curKey = getIsoWeekKey(date);
+    const prevKey = getPrevIsoWeekKey(date);
+    const curWeek = (prog.weeks && prog.weeks[curKey]) || {};
+    const prevWeek = (prog.weeks && prog.weeks[prevKey]) || {};
+
+    let curSum = 0;
+    let curPlanned = 0;
+    let prevSum = 0;
+
+    const days = DAY_IDS.map((id, idx) => {
+      const planDay = plan?.days ? plan.days.find((d) => d.id === id) : null;
+      const planDone = planDay ? planDay.exercises.filter((e) => e.done).length : 0;
+      const planTotal = planDay ? planDay.exercises.length : 0;
+      const cSnap = curWeek[id] || {};
+      const pSnap = prevWeek[id] || {};
+
+      const curDone = Math.max(Number(cSnap.done) || 0, planDone);
+      const curTotal = Math.max(Number(cSnap.total) || 0, planTotal);
+      const curChecked = Boolean(cSnap.checkedIn);
+      const prevDone = Number(pSnap.done) || 0;
+      const prevChecked = Boolean(pSnap.checkedIn);
+
+      curSum += curDone;
+      curPlanned += curTotal;
+      prevSum += prevDone;
+
+      return {
+        id,
+        short: DAY_SHORT[idx],
+        label: DAY_LABELS[idx],
+        curDone,
+        curTotal,
+        curChecked,
+        prevDone,
+        prevChecked,
+      };
+    });
+
+    return {
+      currentKey: curKey,
+      prevKey: prevKey,
+      days,
+      curSum,
+      curPlanned,
+      prevSum,
+      delta: curSum - prevSum,
+    };
+  }
 
   function emptyPlan() {
     const days = DAY_IDS.map((id, idx) => ({
@@ -115,7 +351,7 @@
 
   function encodeShare(plan) {
     const compact = {
-      v: 1,
+      v: 2,
       t: plan.trainee || "",
       g: plan.goal || "hypertrophy",
       n: plan.template || "",
@@ -123,7 +359,7 @@
         i: d.id,
         f: d.focus || "",
         r: d.rest ? 1 : 0,
-        e: d.exercises.map((e) => [e.slug, e.name, e.sets, e.reps, e.rest, e.note || ""]),
+        e: d.exercises.map((e) => [e.slug, e.sets, e.reps, e.rest, e.note || ""]),
       })),
     };
     const bytes = new TextEncoder().encode(JSON.stringify(compact));
@@ -132,7 +368,7 @@
     return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
   }
 
-  function decodeShare(encoded) {
+  function decodeShare(encoded, baiMap = null) {
     const b64 = String(encoded || "").replace(/-/g, "+").replace(/_/g, "/");
     const pad = b64.length % 4 === 0 ? "" : "=".repeat(4 - (b64.length % 4));
     const raw = atob(b64 + pad);
@@ -152,16 +388,26 @@
         label: d.label,
         focus: src.f || "",
         rest: Boolean(src.r),
-        exercises: (src.e || []).map((arr, idx) => ({
-          uid: `sh-${d.id}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
-          slug: arr[0],
-          name: arr[1] || arr[0],
-          sets: Number(arr[2]) || 3,
-          reps: String(arr[3] || "8-12"),
-          rest: Number(arr[4]) || 90,
-          note: String(arr[5] || ""),
-          done: false,
-        })),
+        exercises: (src.e || []).map((arr, idx) => {
+          const slug = arr[0];
+          // Backward compatible: v1 tuple = [slug, name, sets, reps, rest, note], v2 = [slug, sets, reps, rest, note]
+          const isV1 = typeof arr[1] === "string";
+          const exName = isV1 ? arr[1] : (baiMap && baiMap[slug]?.ten) || slug;
+          const sets = isV1 ? arr[2] : arr[1];
+          const reps = isV1 ? arr[3] : arr[2];
+          const rest = isV1 ? arr[4] : arr[3];
+          const note = isV1 ? arr[5] : arr[4];
+          return {
+            uid: `sh-${d.id}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
+            slug,
+            name: exName,
+            sets: Number(sets) || 3,
+            reps: String(reps || "8-12"),
+            rest: Number(rest) || 90,
+            note: String(note || ""),
+            done: false,
+          };
+        }),
       };
     });
     return plan;
@@ -283,9 +529,20 @@
 
   window.AnatomyPlan = {
     STORAGE_KEY,
+    PROGRESS_KEY,
     DAY_IDS,
     DAY_SHORT,
     DAY_LABELS,
+    toDateIso,
+    getIsoWeekKey,
+    getPrevIsoWeekKey,
+    getTodayDayId,
+    loadProgress,
+    saveProgress,
+    syncWeekSnapshot,
+    toggleDayCheckin,
+    computeStreaks,
+    getWeekComparison,
     emptyPlan,
     normalizePlan,
     load,

@@ -4,8 +4,8 @@
   "description": "Atlas giải phẫu 3D tương tác và cơ sinh học tập luyện cho PT",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#dfe7e9",
-  "theme_color": "#dfe7e9",
+  "background_color": "#e5ecef",
+  "theme_color": "#e5ecef",
   "lang": "vi",
   "icons": [
     {

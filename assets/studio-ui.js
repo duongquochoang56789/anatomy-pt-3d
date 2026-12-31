@@ -1,11 +1,12 @@
 // AnatomyPT 3D · Studio UI Enhancement Layer
 // Keeps all engine.js logic intact and adds theme switching, deep links, favorites, quick tabs, shortcuts & mobile UX.
+// Tác giả & phát triển: Hoàng Dương
 
 const BASE_TITLE = "AnatomyPT 3D · Giải Phẫu Cơ Thể Người 3D & Cơ Sinh Học Tập Luyện cho PT";
 const THEMES = [
-  { id: "light", bg: "#dfe7e9", label: "Sáng y khoa" },
-  { id: "dark", bg: "#101b20", label: "Tối chuyên nghiệp" },
-  { id: "teal", bg: "#163836", label: "Xanh phòng mổ" },
+  { id: "light", bg: "#e5ecef", label: "Sáng y khoa" },
+  { id: "dark", bg: "#0f181e", label: "Tối chuyên nghiệp" },
+  { id: "teal", bg: "#143634", label: "Xanh phòng mổ" },
 ];
 const THEME_KEY = "anatomypt_theme";
 const FAV_KEY = "anatomypt_favs";
@@ -42,6 +43,8 @@ function applyTheme(idx, persist = true) {
   if (typeof window.appGP?.setBg === "function") {
     window.appGP.setBg(theme.bg);
   }
+  // Sync CSS variable fallback so panels match active theme immediately
+  document.documentElement.style.setProperty("--nen", theme.bg);
   const meta = $('meta[name="theme-color"]');
   if (meta) meta.setAttribute("content", theme.bg);
   if (persist) {
@@ -366,6 +369,21 @@ function syncPhaiActions() {
 
   bar.append(copyBtn, favBtn);
 
+  const aiBtn = document.createElement("button");
+  aiBtn.type = "button";
+  aiBtn.dataset.act = "ask-ai";
+  aiBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-8 8H4l2.2-2.6A8 8 0 1 1 21 12z"/><path d="M9.5 10a2.5 2.5 0 1 1 3.6 2.2c-.8.4-1.1 1-1.1 1.8"/><circle cx="12" cy="16.5" r=".6" fill="currentColor"/></svg><span>Hỏi AI</span>';
+  aiBtn.addEventListener("click", () => {
+    const cur = getCurrentSelection();
+    if (window.anatomyAI?.open) {
+      window.anatomyAI.open();
+      if (cur?.type === "bai") window.anatomyAI.ask(`Kỹ thuật và các lỗi hay gặp của ${cur.label}`);
+      else if (cur?.type === "co") window.anatomyAI.ask(`Giải thích cơ ${cur.label} dễ hiểu`);
+    }
+  });
+
+  bar.append(aiBtn);
+
   if (guideHref) {
     const a = document.createElement("a");
     a.className = "phaiGuide";
@@ -631,6 +649,11 @@ function init() {
 
   $("#doiNen")?.addEventListener("click", () => {
     applyTheme(themeIdx + 1, true);
+  });
+
+  window.addEventListener("anatomy:setTheme", (e) => {
+    const idx = THEMES.findIndex((t) => t.id === e.detail);
+    if (idx >= 0) applyTheme(idx, true);
   });
 
   window.addEventListener("anatomy:state", (e) => {

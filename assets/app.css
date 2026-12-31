@@ -822,28 +822,40 @@ html[data-theme="dark"] .tabLoc button[aria-pressed=true]{
   padding-bottom:10px;
   border-bottom:1px solid var(--ke);
 }
-.phaiActs button{
-  flex:1;
+.phaiActs button,
+.phaiActs a.phaiGuide{
+  flex:1 1 auto;
   min-height:36px;
-  padding:0 10px;
+  padding:0 8px;
   border-radius:9px;
   background:var(--nen-nut);
   color:var(--muc);
-  font-size:13px;
+  font-size:12.5px;
   font-weight:600;
+  text-decoration:none;
+  white-space:nowrap;
   display:inline-flex;
   align-items:center;
   justify-content:center;
-  gap:6px;
+  gap:5px;
   transition:background-color var(--t-fast),color var(--t-fast),transform var(--t-med);
 }
-.phaiActs button:hover{background:var(--nen-nut-hover)}
-.phaiActs button:active{transform:scale(.97)}
+.phaiActs button:hover,
+.phaiActs a.phaiGuide:hover{background:var(--nen-nut-hover)}
+.phaiActs button:active,
+.phaiActs a.phaiGuide:active{transform:scale(.97)}
 .phaiActs button[aria-pressed=true]{
   background:var(--nhan-nen);
   color:var(--nhan-chu);
 }
-.phaiActs svg{width:15px;height:15px;flex:none}
+.phaiActs a.phaiGuide{
+  background:var(--nhan-nen);
+  color:var(--nhan-chu);
+}
+.phaiActs a.phaiGuide:hover{
+  filter:brightness(.96);
+}
+.phaiActs svg{width:14px;height:14px;flex:none}
 
 /* Loading overlay */
 .cho{background:color-mix(in srgb,var(--nen) 88%,#0b2422 12%);color:#fff;padding:24px}

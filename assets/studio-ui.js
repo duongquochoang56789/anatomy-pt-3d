@@ -237,6 +237,25 @@ function syncUrlAndTitle(detail) {
   } catch (_) {}
 }
 
+function getGuideHref(sel) {
+  const gp = window.appGP;
+  if (!sel) return null;
+  if (sel.type === "bai" && gp?.BT?.[sel.id]) {
+    return `bai-tap/${encodeURIComponent(sel.id)}/`;
+  }
+  if (sel.type === "cd" && gp?.CD?.[sel.id]) {
+    return `phan-co/${encodeURIComponent(sel.id)}/`;
+  }
+  if (sel.type === "tt") {
+    if (gp?.NTT?.[sel.id]) {
+      return `trong-tam/${encodeURIComponent(sel.id)}/`;
+    }
+    const firstNtt = Object.keys(gp?.NTT || {}).find((k) => gp.NTT[k]?.bai === sel.id);
+    if (firstNtt) return `trong-tam/${encodeURIComponent(firstNtt)}/`;
+  }
+  return null;
+}
+
 function syncPhaiActions() {
   const phai = $("#phai");
   if (!phai || phai.hidden) return;
@@ -249,11 +268,30 @@ function syncPhaiActions() {
   }
 
   const saved = isFav(sel.type, sel.id);
+  const guideHref = getGuideHref(sel);
+
   if (existing) {
     const favBtn = existing.querySelector('[data-act="fav"]');
     if (favBtn) {
       favBtn.setAttribute("aria-pressed", saved ? "true" : "false");
       favBtn.lastChild.textContent = saved ? "Đã lưu" : "Lưu bài";
+    }
+    const guideLink = existing.querySelector('[data-act="guide"]');
+    if (guideHref) {
+      if (guideLink) {
+        guideLink.setAttribute("href", guideHref);
+        guideLink.textContent = sel.type === "bai" ? "Bài viết" : sel.type === "cd" ? "Giải phẫu" : "Phân tích";
+      } else {
+        const a = document.createElement("a");
+        a.className = "phaiGuide";
+        a.dataset.act = "guide";
+        a.href = guideHref;
+        a.setAttribute("aria-label", "Mở trang hướng dẫn chi tiết");
+        a.textContent = sel.type === "bai" ? "Bài viết" : sel.type === "cd" ? "Giải phẫu" : "Phân tích";
+        existing.append(a);
+      }
+    } else if (guideLink) {
+      guideLink.remove();
     }
     return;
   }
@@ -264,7 +302,7 @@ function syncPhaiActions() {
   const copyBtn = document.createElement("button");
   copyBtn.type = "button";
   copyBtn.dataset.act = "copy";
-  copyBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l2-2a5 5 0 0 0-7.07-7.07l-1.2 1.2"/><path d="M14 11a5 5 0 0 0-7.54-.54l-2 2a5 5 0 0 0 7.07 7.07l1.2-1.2"/></svg><span>Copy link</span>';
+  copyBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l2-2a5 5 0 0 0-7.07-7.07l-1.2 1.2"/><path d="M14 11a5 5 0 0 0-7.54-.54l-2 2a5 5 0 0 0 7.07 7.07l1.2-1.2"/></svg><span>Copy</span>';
   copyBtn.addEventListener("click", async () => {
     const shareUrl = location.href;
     try {
@@ -304,6 +342,16 @@ function syncPhaiActions() {
   });
 
   bar.append(copyBtn, favBtn);
+
+  if (guideHref) {
+    const a = document.createElement("a");
+    a.className = "phaiGuide";
+    a.dataset.act = "guide";
+    a.href = guideHref;
+    a.setAttribute("aria-label", "Mở trang hướng dẫn chi tiết");
+    a.textContent = sel.type === "bai" ? "Bài viết" : sel.type === "cd" ? "Giải phẫu" : "Phân tích";
+    bar.append(a);
+  }
 
   const header = phai.querySelector(".dauBang");
   if (header && header.nextSibling) {

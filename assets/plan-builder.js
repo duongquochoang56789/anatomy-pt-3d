@@ -396,6 +396,7 @@
         savePlan();
         renderDayStrip();
         renderActiveDay();
+        renderProgress();
       });
 
       card.querySelectorAll(".ex-tools button").forEach((tb) => {

@@ -139,6 +139,7 @@
     }
     // Preserve previous week data untouched (if any)
     if (!prog.weeks[prevWk]) prog.weeks[prevWk] = {};
+    // Do not auto-touch current week's checkin on other days; just persist snapshots
     saveProgress(prog);
     return prog;
   }

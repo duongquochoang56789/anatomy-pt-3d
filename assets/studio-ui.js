@@ -262,9 +262,11 @@ function getGuideHref(sel) {
 function refreshSidePlanCount() {
   const el = $("#sidePlanCount");
   if (!el) return;
-  const plan = window.AnatomyPlan ? window.AnatomyPlan.load() : null;
-  const cnt = plan ? window.AnatomyPlan.totalCount(plan) : 0;
-  el.textContent = `${cnt} bài`;
+  const AP = window.AnatomyPlan;
+  const plan = AP ? AP.load() : null;
+  const cnt = plan ? AP.totalCount(plan) : 0;
+  const streaks = AP?.computeStreaks ? AP.computeStreaks(AP.loadProgress()) : { current: 0 };
+  el.textContent = streaks.current > 0 ? `${streaks.current} ngày · ${cnt} bài` : `${cnt} bài`;
 }
 
 function syncPhaiActions() {
@@ -674,6 +676,7 @@ function init() {
   });
 
   window.addEventListener("anatomyplan:change", refreshSidePlanCount);
+  window.addEventListener("anatomyprogress:change", refreshSidePlanCount);
   refreshSidePlanCount();
 
   if (window.appGP) {

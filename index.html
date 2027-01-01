@@ -190,6 +190,7 @@
   <link rel="stylesheet" href="assets/fonts.css">
   <link rel="stylesheet" href="assets/app.css">
   <link rel="stylesheet" href="assets/polish.css">
+  <link rel="stylesheet" href="assets/flashcards.css">
 </head>
 <body>
 <button class="mo-trai" id="moTrai" aria-expanded="false" aria-controls="trai">Bài tập và cơ</button>
@@ -252,6 +253,20 @@
   <div class="tienDo" id="tienDo" role="group" aria-label="Nội dung đã học"></div>
 
   <div class="cuon">
+    <button class="fcLaunch" id="moFlashcard" type="button" aria-controls="flashcards" aria-expanded="false" aria-pressed="false" disabled>
+      <span class="fcLaunchIcon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="4" y="3.5" width="12.5" height="16.5" rx="2.2"/>
+          <path d="M8 8h4.8M8 11.5h4.8M8 15h2.8"/>
+          <path d="M19.8 7.2v11.1a2.3 2.3 0 0 1-2.3 2.2H8.4"/>
+        </svg>
+      </span>
+      <span class="fcLaunchText">
+        <strong>Flashcard 3D</strong>
+        <small>Bấm qua lại từng bài · học cơ &amp; kỹ thuật</small>
+      </span>
+      <span class="fcLaunchArrow" aria-hidden="true">→</span>
+    </button>
     <section class="kq" id="kq" hidden aria-live="polite"></section>
     <section id="favBox" hidden aria-label="Nội dung đã lưu"></section>
     <div id="duyet">
@@ -322,6 +337,58 @@
 <button class="mo-phai" id="moPhai" hidden><i></i><span></span></button>
 <aside class="phai" id="phai" hidden aria-live="polite"></aside>
 
+<section class="fcPanel" id="flashcards" aria-labelledby="fcTitle" hidden>
+  <header class="fcHead">
+    <div class="fcHeadCopy">
+      <span class="fcKicker">Học nhanh 3D</span>
+      <h2 id="fcTitle">Flashcard 3D</h2>
+    </div>
+    <button class="fcClose" id="fcClose" type="button" aria-label="Đóng Flashcard 3D" title="Đóng Flashcard 3D (Esc)">×</button>
+  </header>
+  <div class="fcProgress" aria-hidden="true"><i id="fcProgressBar"></i></div>
+  <p class="fcSrOnly" id="fcAnnounce" role="status" aria-live="polite" aria-atomic="true"></p>
+
+  <div class="fcBody">
+    <div class="fcMeta">
+      <div class="fcTags">
+        <span class="fcFaceTag" id="fcFaceLabel">Câu hỏi</span>
+        <span class="fcGroup" id="fcGroup"></span>
+      </div>
+      <span class="fcCount" id="fcCount" aria-hidden="true">1 / 144</span>
+    </div>
+    <h3 class="fcName" id="fcName"></h3>
+
+    <div class="fcFace" id="fcFront">
+      <p class="fcQuestion">Những cơ nào hoạt động chính trong bài này?</p>
+      <p class="fcPrompt">Quan sát 3D, nhớ cơ chính rồi bấm <strong>Lật thẻ</strong>.</p>
+    </div>
+
+    <div class="fcFace" id="fcBack" hidden>
+      <div class="fcAnswerBlock" id="fcMusclesBlock">
+        <span class="fcAnsLabel">Cơ hoạt động chính</span>
+        <ul class="fcMuscles" id="fcMuscles"></ul>
+      </div>
+      <div class="fcAnswerBlock" id="fcCueBlock">
+        <span class="fcAnsLabel">Điểm cần nhớ</span>
+        <p class="fcAnsText" id="fcCue"></p>
+      </div>
+      <div class="fcAnswerBlock" id="fcMistakeBlock">
+        <span class="fcAnsLabel">Lỗi thường gặp</span>
+        <p class="fcAnsText" id="fcMistake"></p>
+      </div>
+      <a class="fcGuide" id="fcGuide" href="#">Xem hướng dẫn đầy đủ →</a>
+    </div>
+  </div>
+
+  <footer class="fcFoot">
+    <button class="fcFlip" id="fcFlip" type="button" aria-expanded="false" aria-controls="fcBack">Lật thẻ</button>
+    <div class="fcNav" role="group" aria-label="Chuyển bài tập trong bộ Flashcard">
+      <button id="fcPrev" type="button" aria-label="Bài trước">← Bài trước</button>
+      <button class="fcNext" id="fcNext" type="button" aria-label="Bài tiếp theo">Bài tiếp →</button>
+    </div>
+  </footer>
+</section>
+
 <div class="duoi"><div>
   <div class="goc" role="group" aria-label="Góc nhìn">
     <button data-g="0">Trước</button>
@@ -390,6 +457,7 @@
 <script src="assets/plan-quick.js"></script>
 <script type="module" src="assets/engine.js"></script>
 <script type="module" src="assets/studio-ui.js"></script>
+<script type="module" src="assets/flashcards.js"></script>
 <script type="module" src="assets/ai-guide.js"></script>
 </body>
 </html>

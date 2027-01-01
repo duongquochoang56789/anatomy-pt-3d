@@ -1,4 +1,4 @@
-// Flashcard deck helpers + Studio controller for the existing 3D exercise engine.
+// Flashcard deck helpers and Studio controller. Uses the existing 3D engine only.
 
 export function buildDeck(bai) {
   if (!bai || typeof bai !== "object") return [];
@@ -14,7 +14,7 @@ export function buildDeck(bai) {
 export function stepDeck(deck, index, delta) {
   if (!deck.length) return -1;
   const cur = index >= 0 && index < deck.length ? index : 0;
-  return (cur + delta % deck.length + deck.length) % deck.length;
+  return (cur + (delta % deck.length) + deck.length) % deck.length;
 }
 
 export function findExercise(deck, slug) {
@@ -26,7 +26,7 @@ export function findExercise(deck, slug) {
 export function cardDetails(slug, item = {}, dl = {}) {
   const text = (v) => (typeof v === "string" ? v.trim() : "");
   const muscles = Array.isArray(item?.chinh)
-    ? item.chinh.map((key) => text(dl?.[key]?.v) || key).filter((v) => typeof v === "string" && v)
+    ? item.chinh.map((key) => text(dl?.[key]?.v) || text(key)).filter(Boolean)
     : [];
   return {
     slug,
@@ -38,39 +38,39 @@ export function cardDetails(slug, item = {}, dl = {}) {
   };
 }
 
-const $ = (id) => document.getElementById(id);
-
 export function setupFlashcards(win = globalThis, doc = globalThis.document) {
-  const panel = $("flashcards");
-  const launch = $("moFlashcard");
-  const deckEl = $("trai");
-  if (!panel || !launch || !deckEl) return null;
+  const panel = doc?.getElementById("flashcards");
+  const launch = doc?.getElementById("moFlashcard");
+  const drawer = doc?.getElementById("trai");
+  if (!panel || !launch || !drawer) return null;
+
+  const el = (id) => doc.getElementById(id);
+  const gp = () => win.appGP;
+  const deck = () => buildDeck(gp()?.BT);
+  const currentIndex = (d) => findExercise(d, gp()?.T?.bai);
 
   let active = false;
   let revealed = false;
   let shownSlug = null;
   let prevFocus = null;
   let installed = false;
-  let panelInert = false;
-
-  const el = (id) => $(id);
-  const gp = () => win.appGP;
-  const deck = () => buildDeck(gp()?.BT);
-  const currentIndex = (d) => findExercise(d, gp()?.T?.bai);
+  let wasCollapsed = false;
+  let timer = 0;
 
   function clearPanelInert() {
     const inspector = el("phai");
     inspector?.removeAttribute("inert");
     inspector?.removeAttribute("aria-hidden");
-    panelInert = false;
   }
 
   function updateReveal() {
     const front = el("fcFront");
     const back = el("fcBack");
     const flip = el("fcFlip");
+    const face = el("fcFaceLabel");
     if (front) front.hidden = revealed;
     if (back) back.hidden = !revealed;
+    if (face) face.textContent = revealed ? "Đáp án" : "Câu hỏi";
     if (flip) {
       flip.textContent = revealed ? "Xem câu hỏi" : "Lật thẻ";
       flip.setAttribute("aria-expanded", String(revealed));
@@ -78,6 +78,7 @@ export function setupFlashcards(win = globalThis, doc = globalThis.document) {
   }
 
   function render(reset = false) {
+    if (!active) return;
     const g = gp();
     const d = deck();
     const title = el("fcTitle");
@@ -85,6 +86,7 @@ export function setupFlashcards(win = globalThis, doc = globalThis.document) {
     const group = el("fcGroup");
     const name = el("fcName");
     const muscles = el("fcMuscles");
+    const musclesBlock = el("fcMusclesBlock");
     const cue = el("fcCue");
     const mistake = el("fcMistake");
     const cueBlock = el("fcCueBlock");
@@ -93,31 +95,36 @@ export function setupFlashcards(win = globalThis, doc = globalThis.document) {
     const prev = el("fcPrev");
     const next = el("fcNext");
     const flip = el("fcFlip");
-    const pager = el("fcPager");
-    const position = el("fcPosition");
+    const bar = el("fcProgressBar");
+    const announce = el("fcAnnounce");
     const body = panel.querySelector(".fcBody");
 
-    if (!active) return;
     if (!d.length) {
       if (title) title.textContent = "Flashcard 3D";
       if (count) count.textContent = "Chưa sẵn sàng";
       if (name) name.textContent = "Đang tải dữ liệu bài tập…";
       if (muscles) muscles.replaceChildren();
+      if (musclesBlock) musclesBlock.hidden = true;
+      if (cueBlock) cueBlock.hidden = true;
+      if (mistakeBlock) mistakeBlock.hidden = true;
       if (guide) guide.hidden = true;
       if (prev) prev.disabled = true;
       if (next) next.disabled = true;
       if (flip) flip.disabled = true;
-      if (pager) pager.hidden = true;
+      if (bar) bar.style.width = "0%";
       return;
     }
 
-    const idx = currentIndex(d);
+    const currentSlug = g?.T?.bai;
+    const idx = g?.BT?.[currentSlug] ? d.indexOf(currentSlug) : -1;
     if (idx < 0) {
-      close();
+      close(false);
       return;
     }
+
     const slug = d[idx];
-    if (reset || slug !== shownSlug) {
+    const changed = reset || slug !== shownSlug;
+    if (changed) {
       shownSlug = slug;
       revealed = false;
       if (body) body.scrollTop = 0;
@@ -126,12 +133,9 @@ export function setupFlashcards(win = globalThis, doc = globalThis.document) {
 
     if (title) title.textContent = "Flashcard 3D";
     if (count) count.textContent = `${idx + 1} / ${d.length}`;
-    if (position) position.style.setProperty("--fc-progress", `${((idx + 1) / d.length) * 100}%`);
-    if (pager) pager.hidden = false;
-    if (group) {
-      group.textContent = card.group || "Bài tập";
-      group.hidden = false;
-    }
+    if (bar) bar.style.width = `${((idx + 1) / d.length) * 100}%`;
+    if (announce && changed) announce.textContent = `${card.name}. Thẻ ${idx + 1} trên ${d.length}.`;
+    if (group) group.textContent = card.group || "Bài tập";
     if (name) name.textContent = card.name;
 
     if (muscles) {
@@ -143,6 +147,7 @@ export function setupFlashcards(win = globalThis, doc = globalThis.document) {
         }),
       );
     }
+    if (musclesBlock) musclesBlock.hidden = !card.muscles.length;
     if (cue) cue.textContent = card.cue;
     if (cueBlock) cueBlock.hidden = !card.cue;
     if (mistake) mistake.textContent = card.mistake;
@@ -158,32 +163,15 @@ export function setupFlashcards(win = globalThis, doc = globalThis.document) {
     updateReveal();
   }
 
-  function go(delta) {
-    if (!active) return;
-    const g = gp();
-    const d = deck();
-    if (!d.length) return;
-    const idx = stepDeck(d, currentIndex(d), delta);
-    const slug = d[idx];
-    if (!slug) return;
-    try {
-      g.dungMay?.();
-      g.moBai?.(slug);
-    } finally {
-      // Engine dispatch is synchronous; render even if a guard stopped the call.
-      renderTimer();
-    }
-  }
-
   function renderAndSync() {
     if (!active) return;
     render();
+    if (!active) return;
     const g = gp();
     const inspector = el("phai");
     if (!inspector) return;
-    const hasExercise = g?.T?.bai && g?.BT?.[g.T.bai];
+    const hasExercise = Boolean(g?.T?.bai && g?.BT?.[g.T.bai]);
     if (hasExercise) {
-      panelInert = true;
       inspector.setAttribute("inert", "");
       if (doc.body.classList.contains("anPhai")) el("moPhai")?.click();
     } else {
@@ -191,32 +179,65 @@ export function setupFlashcards(win = globalThis, doc = globalThis.document) {
     }
   }
 
-  let timer = 0;
   function renderTimer() {
     clearTimeout(timer);
     timer = setTimeout(renderAndSync, 0);
   }
 
+  function go(delta) {
+    if (!active) return;
+    const g = gp();
+    const d = deck();
+    if (!d.length) return;
+    const slug = d[stepDeck(d, currentIndex(d), delta)];
+    if (!slug) return;
+    const current = g?.T?.bai;
+    if (slug === current) {
+      renderTimer();
+      return;
+    }
+    try {
+      g.dungMay?.();
+      g.moBai?.(slug);
+    } finally {
+      renderTimer();
+    }
+  }
+
+  function isSmallOverlay() {
+    return Boolean(
+      win.matchMedia?.("(max-width: 820px), (max-height: 500px) and (orientation: landscape)")?.matches,
+    );
+  }
+
+  function focusTarget(prev) {
+    if (prev && typeof prev.focus === "function" && prev.isConnected && !prev.hidden && !prev.closest?.("[hidden]")) {
+      const inDrawer = prev.closest?.("#trai");
+      if (!inDrawer) return prev;
+      if (!doc.body.classList.contains("anTrai") && (!isSmallOverlay() || drawer.classList.contains("ra"))) return prev;
+    }
+    if (launch.isConnected && !launch.hidden && !launch.closest?.("[hidden]") && !isSmallOverlay()) return launch;
+    return el("moTrai") || launch;
+  }
+
   function open() {
-    if (active || !gp()) return;
+    if (active || !gp()?.BT) return;
+    const d = deck();
+    if (!d.length) return;
     active = true;
     shownSlug = null;
     revealed = false;
     prevFocus = doc.activeElement;
+    wasCollapsed = doc.body.classList.contains("anPhai");
     win.anatomyAI?.close?.();
     doc.body.classList.add("fc-open");
     panel.hidden = false;
     launch.setAttribute("aria-expanded", "true");
     launch.setAttribute("aria-pressed", "true");
-    deckEl.classList.remove("ra");
+    if (drawer.classList.contains("ra")) el("gonTrai")?.click();
+
     const g = gp();
-    const d = deck();
-    const idx = currentIndex(d);
-    if (idx < 0) {
-      render();
-      return;
-    }
-    const slug = d[idx];
+    const slug = d[currentIndex(d)];
     try {
       if (g.T?.bai !== slug) {
         g.dungMay?.();
@@ -225,6 +246,7 @@ export function setupFlashcards(win = globalThis, doc = globalThis.document) {
         el("moPhai")?.click();
       }
     } finally {
+      clearTimeout(timer);
       render(true);
       renderAndSync();
       el("fcClose")?.focus({ preventScroll: true });
@@ -240,18 +262,13 @@ export function setupFlashcards(win = globalThis, doc = globalThis.document) {
     clearPanelInert();
     launch.setAttribute("aria-expanded", "false");
     launch.setAttribute("aria-pressed", "false");
-    if (restoreFocus) {
-      const target = prevFocus && targetIsUsable(prevFocus) ? prevFocus : launch;
-      target?.focus?.({ preventScroll: true });
+    const inspector = el("phai");
+    if (restoreFocus && wasCollapsed && inspector && !inspector.hidden && !doc.body.classList.contains("anPhai")) {
+      inspector.querySelector(".thuGon")?.click();
     }
+    wasCollapsed = false;
+    if (restoreFocus) focusTarget(prevFocus)?.focus?.({ preventScroll: true });
     prevFocus = null;
-  }
-
-  function targetIsUsable(target) {
-    if (!target || typeof target.focus !== "function" || target.hidden) return false;
-    if (!target.isConnected) return false;
-    if (target.closest?.("[hidden]")) return false;
-    return !target.closest?.("#trai.ra") || !target.closest?.(".trai");
   }
 
   function onState() {
@@ -264,24 +281,21 @@ export function setupFlashcards(win = globalThis, doc = globalThis.document) {
     const t = e.target;
     const tag = (t?.tagName || "").toLowerCase();
     if (tag === "input" || tag === "textarea" || tag === "select" || t?.isContentEditable) return;
-    if (el("phimTatDlg")?.open || doc.body.classList.contains("ai-open")) return;
+    if (doc.querySelector("dialog[open]") || doc.body.classList.contains("ai-open")) return;
+    if (drawer.classList.contains("ra")) return;
     if (e.key === "Escape") {
-      if (el("trai")?.classList.contains("ra")) return;
       e.preventDefault();
       e.stopPropagation();
       close();
     } else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
-      if (el("anPhai") === null && doc.querySelector("dialog[open]")) return;
       e.preventDefault();
       go(e.key === "ArrowRight" ? 1 : -1);
     }
   }
 
   function onKeySpace(e) {
-    if (!active || e.key !== " " || e.repeat) return;
-    if (e.target?.closest?.("#flashcards button, #moFlashcard")) {
-      e.stopPropagation();
-    }
+    if (e.key !== " " || e.defaultPrevented) return;
+    if (e.target?.closest?.("#flashcards button, #moFlashcard")) e.stopPropagation();
   }
 
   function init() {
@@ -300,13 +314,11 @@ export function setupFlashcards(win = globalThis, doc = globalThis.document) {
     });
     win.addEventListener("anatomy:state", onState);
     doc.addEventListener("keydown", onKeydown, true);
-    doc.addEventListener("keydown", onKeySpace);
-    if (el("flashcards")?.hidden) render();
-    const initial = new URLSearchParams(win.location?.search || "").get("flashcard");
-    if (initial === "1" && !active) open();
+    panel.addEventListener("keydown", onKeySpace);
+    launch.addEventListener("keydown", onKeySpace);
   }
 
-  if (win.appGP) init();
+  if (win.appGP?.BT) init();
   else win.addEventListener("anatomy:ready", init, { once: true });
 
   return { open, close, go, isOpen: () => active };

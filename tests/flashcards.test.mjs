@@ -16,8 +16,10 @@ test("buildDeck returns all 144 exercises in stable nhom.so order", () => {
   assert.equal(deck[0], "day-nguc-ta-don");
   assert.equal(deck[1], "day-nguc-doc-len");
   assert.equal(deck[2], "hit-dat");
+  assert.equal(deck[89], "deadlift-xach-ben");
   assert.equal(deck.indexOf("squat-ta-don"), 90);
   assert.equal(deck.indexOf("squat-ta-truoc"), 91);
+  assert.equal(deck[143], "plank-mot-tay");
 
   const reversed = Object.fromEntries(Object.entries(data.bai).reverse());
   assert.deepEqual(buildDeck(reversed), deck);
@@ -31,6 +33,10 @@ test("stepDeck wraps across deck boundaries", () => {
   assert.equal(stepDeck(deck, 1, -1), 0);
   assert.equal(stepDeck(deck, 1, 2), 0);
   assert.equal(stepDeck([], 0, 1), -1);
+
+  const fullDeck = buildDeck(data.bai);
+  assert.equal(fullDeck[stepDeck(fullDeck, 0, -1)], "plank-mot-tay");
+  assert.equal(fullDeck[stepDeck(fullDeck, 143, 1)], "day-nguc-ta-don");
 });
 
 test("findExercise keeps a valid current exercise and otherwise starts at the first", () => {
@@ -53,6 +59,25 @@ test("cardDetails uses structured source text and translates every primary muscl
   assert.equal(squat.muscles[0], "Cơ rộng ngoài (tứ đầu)");
   assert.equal(squat.cue, "Gối đi theo hướng mũi chân");
   assert.equal(squat.mistake, "Gối đổ vào trong khi đứng lên");
+});
+
+test("cardDetails renders localized answers, cues and mistakes for the entire deck", () => {
+  const deck = buildDeck(data.bai);
+  assert.equal(deck.length, 144);
+  for (const slug of deck) {
+    const item = data.bai[slug];
+    const card = cardDetails(slug, item, dl);
+    assert.equal(card.slug, slug);
+    assert.equal(card.name, item.ten.trim());
+    assert.equal(card.group, item.nhom.cd.trim());
+    assert.deepEqual(card.muscles, item.chinh.map((key) => dl[key].v.trim()));
+    assert.equal(card.cue, item.nhac[0].trim());
+    assert.equal(card.mistake, item.loi[0].trim());
+    assert.ok(card.muscles.length > 0, slug);
+    assert.ok(card.cue.length > 0, slug);
+    assert.ok(card.mistake.length > 0, slug);
+    assert.doesNotMatch(JSON.stringify(card), /undefined|null|NaN/);
+  }
 });
 
 test("cardDetails tolerates missing optional fields without undefined text", () => {

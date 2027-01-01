@@ -1,5 +1,5 @@
 // AnatomyPT 3D · Interactive 7-Day PT Workout Plan Builder
-// Manages localStorage plan, 3 science-backed templates, weekly volume analytics, Zalo export, share URL & print.
+// Manages localStorage plan, 4 science-backed templates (including 8-week beginner combo), weekly volume analytics, Zalo export, share URL & print.
 
 (function () {
   const AP = window.AnatomyPlan;
@@ -142,6 +142,43 @@
         cn: { focus: "Nghỉ hoàn toàn", rest: true, exercises: [] },
       },
     },
+    beginner: {
+      name: "Người mới · 8 tuần (Giai đoạn 1)",
+      goal: "fatloss",
+      days: {
+        t2: {
+          focus: "GĐ1 Buổi A · Toàn thân nền tảng",
+          exercises: [
+            ["squat-tay-khong", 3, "8-10", 90, "Tuần 1-2 tay không: ngồi chậm như đặt xuống ghế, gối theo mũi chân"],
+            ["hit-dat-chong-goi", 3, "6-8", 75, "Chống gối tạo mặt phẳng thân thẳng; khuỷu hơi mở 45 độ"],
+            ["keo-ta-don-tua-nguc", 3, "10-12", 75, "Tựa ngực lên ghế đỡ lưng dưới; ép bả vai trước khi kéo"],
+            ["dead-bug", 3, "6 mỗi bên", 60, "Ép lưng dưới sát sàn, duỗi chậm; dừng nếu lưng võng"],
+          ],
+        },
+        t3: { focus: "Nghỉ chủ động · đi bộ nhẹ 15-20 phút", rest: true, exercises: [] },
+        t4: {
+          focus: "GĐ1 Buổi B · Hinge & máy an toàn",
+          exercises: [
+            ["gap-hong-gay", 3, "8", 90, "Gậy chạm 3 điểm (đầu, lưng trên, xương cùng); đẩy hông ra sau"],
+            ["dap-dui-may", 3, "10-12", 90, "Tựa lưng và mông áp đệm, hạ tới gối khoảng 90 độ mà mông không cuộn"],
+            ["day-vai-day-khang-luc", 3, "8-10", 75, "Đứng chắc hai chân, đẩy dây qua tai, không ưỡn lưng"],
+            ["bird-dog", 3, "6 mỗi bên", 60, "Quỳ 4 điểm, đưa tay và chân đối diện ngang hông, giữ 3-5 giây"],
+          ],
+        },
+        t5: { focus: "Nghỉ hoàn toàn hoặc giãn cơ nhẹ", rest: true, exercises: [] },
+        t6: {
+          focus: "GĐ1 Buổi C · Squat ghế & kéo cáp",
+          exercises: [
+            ["squat-cham-ghe", 3, "8-10", 90, "Ghế cao sau gót, chạm nhẹ mông vào ghế là đứng lên ngay"],
+            ["keo-cap-tren-xuong", 3, "10-12", 75, "Hạ vai trước rồi kéo khuỷu về hông, không ngả hẳn người ra sau"],
+            ["nam-nang-hong", 3, "10-12", 60, "Siết mông trước khi nâng hông ngang vai-gối; dừng 1 giây ở đỉnh"],
+            ["plank", 3, "20-30 giây", 60, "Chống cẳng tay dưới vai, siết bụng và mông; mỏi thì chống gối"],
+          ],
+        },
+        t7: { focus: "Vận động nhẹ / đi bộ", rest: true, exercises: [] },
+        cn: { focus: "Nghỉ hoàn toàn", rest: true, exercises: [] },
+      },
+    },
     fullbody: {
       name: "Full Body · 3 buổi",
       goal: "strength",
@@ -261,11 +298,13 @@
       .join("");
   }
 
-  function applyTemplate(key) {
+  function applyTemplate(key, silent = false) {
     const tpl = TEMPLATES[key];
     if (!tpl) return;
-    const ok = window.confirm(`Tải mẫu "${tpl.name}"? Các bài tập hiện tại trên lịch sẽ được thay thế.`);
-    if (!ok) return;
+    if (!silent) {
+      const ok = window.confirm(`Tải mẫu "${tpl.name}"? Các bài tập hiện tại trên lịch sẽ được thay thế.`);
+      if (!ok) return;
+    }
     const fresh = AP.emptyPlan();
     fresh.trainee = state.plan.trainee;
     fresh.goal = tpl.goal;
@@ -809,9 +848,15 @@
         sel.appendChild(opt);
       });
 
-      // Import from share hash if present
-      const m = location.hash.match(/^#plan=(.+)$/);
-      if (m) {
+      // Apply template from #tmpl=<key> when arriving from beginner roadmap
+      const tm = location.hash.match(/^#tmpl=([a-z_]+)$/);
+      if (tm && TEMPLATES[tm[1]]) {
+        applyTemplate(tm[1], true);
+        try { history.replaceState(null, "", location.pathname + location.search); } catch (_) {}
+      } else {
+        // Import from share hash if present
+        const m = location.hash.match(/^#plan=(.+)$/);
+        if (m) {
         try {
           state.plan = AP.decodeShare(m[1], state.baiMap);
           savePlan();
@@ -819,8 +864,9 @@
         } catch (_) {
           AP.showToast("Liên kết chia sẻ không hợp lệ, giữ lịch hiện tại");
         }
-      } else {
-        AP.syncWeekSnapshot(state.plan);
+        } else {
+          AP.syncWeekSnapshot(state.plan);
+        }
       }
 
       renderAll();

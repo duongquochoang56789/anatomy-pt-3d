@@ -537,7 +537,7 @@ function buildAssistantReply(userText) {
 
   // 6. Beginner workout plan / general advice
   if (/\b(lo trinh|giao an|bai tap cho nguoi moi|nguoi moi nen tap gi|tap gi|tap hom nay|chuong trinh|full body|toan than|workout)\b/.test(q)) {
-    const picks = ["squat-ta-don", "hit-dat", "keo-cap-tren-xuong", "plank", "keo-ta-don-mot-tay"]
+    const picks = ["squat-cham-ghe", "hit-dat-chong-goi", "keo-ta-don-tua-nguc", "gap-hong-gay", "dead-bug"]
       .filter((id) => gp?.BT?.[id]);
     const lines = picks.map((id, i) => {
       const v = gp.BT[id];
@@ -545,10 +545,10 @@ function buildAssistantReply(userText) {
     });
     return {
       text:
-        "Gợi ý lộ trình **Toàn thân (Full-body) 4–5 bài** để làm quen chuyển động chuẩn:\n\n" +
+        "Gợi ý lộ trình **Người mới 8 tuần** (bắt đầu tay không → máy → tạ nhẹ → bài chuẩn):\n\n" +
         lines.join("\n") +
         "\n\nAnh/chị bấm từng thẻ bên dưới để mở mô phỏng 3D ngay lập tức nhé.",
-      actions: picks.map((id) => ({ kind: "example", id, label: `Mở: ${gp.BT[id].ten}` })),
+      actions: [...picks.map((id) => ({ kind: "example", id, label: `Mở: ${gp.BT[id].ten}` })), { kind: "beginner", label: "Mở Combo lộ trình 8 tuần cho người mới →" }],
       chips: ["Giải thích kỹ thuật bài đầu tiên", "Các lỗi hay gặp ở Squat", "Tôi mới tập, nên xem phần nào?"],
     };
   }

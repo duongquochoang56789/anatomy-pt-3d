@@ -911,3 +911,13 @@ html[data-theme="dark"] .tacGia .tg img {
 @media (prefers-reduced-motion: reduce) {
   .aiNudge, .aiPanel, .aiMsgIn, .aiTyping span { animation: none !important; }
 }
+
+.atlasLink.beginnerSideLink {
+  color: #8f1b1f;
+  background: linear-gradient(90deg, rgba(200, 32, 42, 0.10), rgba(200, 150, 62, 0.10));
+  border-top: 1px solid rgba(200, 150, 62, 0.34);
+}
+html[data-theme="dark"] .atlasLink.beginnerSideLink {
+  color: #f6d48e;
+  background: linear-gradient(90deg, rgba(226, 59, 67, 0.22), rgba(242, 196, 109, 0.14));
+}

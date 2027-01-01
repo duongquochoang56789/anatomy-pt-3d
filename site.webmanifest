@@ -1,17 +1,29 @@
 {
-  "name": "AnatomyPT 3D",
-  "short_name": "AnatomyPT",
-  "description": "Atlas giải phẫu 3D tương tác và cơ sinh học tập luyện cho PT",
+  "name": "AnatomyPT 3D · Giải phẫu & Cơ sinh học",
+  "short_name": "AnatomyPT 3D",
+  "description": "Nền tảng giải phẫu 3D tương tác, 144 bài tập 3D, 873 cấu trúc giải phẫu, Trợ lý AI Hoàng Dương & mũ giáp Iron Man 3D",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#e5ecef",
-  "theme_color": "#e5ecef",
+  "background_color": "#0a1218",
+  "theme_color": "#0a1218",
   "lang": "vi",
   "icons": [
     {
       "src": "assets/icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
       "purpose": "any maskable"
     }
   ]
